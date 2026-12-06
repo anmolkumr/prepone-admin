@@ -57,6 +57,7 @@ import {
 import { toast } from 'sonner';
 import Logo from '@/components/Logo';
 import { Panel, PanelHeader } from '@/components/Panel';
+import EngagementTab from './notifications/EngagementTab';
 import { API_BASE_URL, authHeaders } from '@/lib/api';
 import { tokens } from '@/theme';
 
@@ -579,6 +580,7 @@ export default function NotificationSender() {
         >
           <Tab label="Compose & Target" value="compose" sx={{ textTransform: 'none', fontWeight: 600 }} />
           <Tab label={`Campaign History (${fmt(campaignsTotal)})`} value="history" sx={{ textTransform: 'none', fontWeight: 600 }} />
+          <Tab label="Engagement" value="engagement" sx={{ textTransform: 'none', fontWeight: 600 }} />
         </Tabs>
       </Box>
 
@@ -1014,6 +1016,9 @@ export default function NotificationSender() {
             </Panel>
           </Grid>
         </Grid>
+      ) : activeTab === 'engagement' ? (
+        /* Tab 3: Engagement tracker */
+        <EngagementTab />
       ) : (
         /* Tab 2: Campaign History */
         <Panel>
@@ -1048,6 +1053,7 @@ export default function NotificationSender() {
                       <TableCell sx={{ fontWeight: 600, color: tokens.text, py: 1.5 }}>Target Audience</TableCell>
                       <TableCell sx={{ fontWeight: 600, color: tokens.text, py: 1.5 }}>Recipients</TableCell>
                       <TableCell sx={{ fontWeight: 600, color: tokens.text, py: 1.5 }}>Delivery Rate</TableCell>
+                      <TableCell sx={{ fontWeight: 600, color: tokens.text, py: 1.5 }}>Opened</TableCell>
                       <TableCell sx={{ fontWeight: 600, color: tokens.text, py: 1.5 }}>Sent At</TableCell>
                       <TableCell sx={{ fontWeight: 600, color: tokens.text, py: 1.5 }}>Sender</TableCell>
                     </TableRow>
@@ -1115,6 +1121,15 @@ export default function NotificationSender() {
                                 bgcolor: deliveryRate >= 80 ? tokens.greenTint : tokens.amberTint,
                               }}
                             />
+                          </TableCell>
+
+                          <TableCell sx={{ py: 1.75 }}>
+                            <Typography variant="body2" sx={{ fontWeight: 600, color: tokens.text }}>
+                              {camp.successCount ? `${Math.round(((camp.openedCount || 0) / camp.successCount) * 100)}%` : '–'}
+                            </Typography>
+                            <Typography variant="caption" sx={{ color: tokens.muted }}>
+                              {fmt(camp.openedCount || 0)} tapped
+                            </Typography>
                           </TableCell>
 
                           <TableCell sx={{ py: 1.75 }}>

@@ -32,9 +32,10 @@ import { tokens } from '@/theme';
 import { api } from '@/lib/api';
 import { toast } from 'sonner';
 import NudgeEditorDrawer from './automatic-nudges/NudgeEditorDrawer';
+import PremiumOfferCard from './automatic-nudges/PremiumOfferCard';
 import { Link } from 'react-router-dom';
 
-const CATEGORIES = ['All', 'Retention', 'Habits', 'Competition', 'Events'];
+const CATEGORIES = ['All', 'Retention', 'Habits', 'Competition', 'Events', 'Adaptive', 'Onboarding', 'Premium'];
 
 export default function AutomaticNudges() {
   const [nudges, setNudges] = useState([]);
@@ -309,6 +310,8 @@ export default function AutomaticNudges() {
         ))}
       </Box>
 
+      {selectedCategory === 'Premium' && <PremiumOfferCard />}
+
       {/* Nudge Cards Grid */}
       {loading ? (
         <Stack spacing={2}>
@@ -325,7 +328,9 @@ export default function AutomaticNudges() {
       ) : (
         <Grid container spacing={2}>
           {filteredNudges.map((nudge) => {
-            const isCustomized = Boolean(nudge.customTitle || nudge.customBody);
+            // Bulbul and interest nudges word each push per student, so there is no fixed copy to edit or test.
+            const copyEditable = nudge.copyEditable !== false;
+            const isCustomized = copyEditable && Boolean(nudge.customTitle || nudge.customBody);
 
             return (
               <Grid item xs={12} key={nudge.nudgeId}>
@@ -413,22 +418,38 @@ export default function AutomaticNudges() {
                     </Typography>
 
                     {/* Active Copy Preview Box */}
-                    <Box
-                      sx={{
-                        p: 1.75,
-                        borderRadius: '8px',
-                        bgcolor: tokens.cream,
-                        border: `1px solid ${tokens.hairline}`,
-                        mb: 2,
-                      }}
-                    >
-                      <Typography variant="subtitle2" sx={{ fontWeight: 700, color: tokens.ink, fontSize: 13.5, mb: 0.5 }}>
-                        {nudge.activeTitle}
-                      </Typography>
-                      <Typography variant="body2" sx={{ color: tokens.ink, fontSize: 13, lineHeight: 1.45 }}>
-                        {nudge.activeBody}
-                      </Typography>
-                    </Box>
+                    {copyEditable ? (
+                      <Box
+                        sx={{
+                          p: 1.75,
+                          borderRadius: '8px',
+                          bgcolor: tokens.cream,
+                          border: `1px solid ${tokens.hairline}`,
+                          mb: 2,
+                        }}
+                      >
+                        <Typography variant="subtitle2" sx={{ fontWeight: 700, color: tokens.ink, fontSize: 13.5, mb: 0.5 }}>
+                          {nudge.activeTitle}
+                        </Typography>
+                        <Typography variant="body2" sx={{ color: tokens.ink, fontSize: 13, lineHeight: 1.45 }}>
+                          {nudge.activeBody}
+                        </Typography>
+                      </Box>
+                    ) : (
+                      <Box
+                        sx={{
+                          p: 1.75,
+                          borderRadius: '8px',
+                          bgcolor: tokens.cream,
+                          border: `1px dashed ${tokens.hairline}`,
+                          mb: 2,
+                        }}
+                      >
+                        <Typography variant="body2" sx={{ color: tokens.muted, fontSize: 13, lineHeight: 1.45 }}>
+                          Wording is written for each student, so there is no fixed text to edit here. Use the switch to turn it on or off.
+                        </Typography>
+                      </Box>
+                    )}
 
                     {/* Footer Row: Metrics & Action Buttons */}
                     <Box
@@ -464,6 +485,8 @@ export default function AutomaticNudges() {
 
                       {/* Action Buttons */}
                       <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+                        {copyEditable && (
+                          <>
                         <Button
                           variant="outlined"
                           size="small"
@@ -499,6 +522,8 @@ export default function AutomaticNudges() {
                         >
                           {testingId === nudge.nudgeId ? 'Sending...' : 'Test push'}
                         </Button>
+                          </>
+                        )}
 
                         <Tooltip title="Trigger immediate manual execution of this cron">
                           <Button
