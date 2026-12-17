@@ -20,6 +20,7 @@ import {
   PanelLeftOpen,
   Presentation,
   Radio,
+  ShieldCheck,
   Users,
   Zap,
 } from 'lucide-react';
@@ -70,6 +71,7 @@ const buildSections = (classId) => [
     heading: 'Operations',
     items: [
       { title: 'Students & credits', icon: Users, to: '/students', match: ['/students'] },
+      { title: 'Admin team', icon: ShieldCheck, to: '/team', match: ['/team'] },
       { title: 'Workshop leads', icon: Presentation, to: '/workshops', match: ['/workshops'] },
       { title: 'Send notifications', icon: Bell, to: '/notifications', match: ['/notifications'] },
       { title: 'Automatic nudges', icon: Zap, to: '/automatic-nudges', match: ['/automatic-nudges'] },

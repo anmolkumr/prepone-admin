@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Box, Button, Table, TableBody, TableCell, TableHead, TableRow,
@@ -7,14 +7,18 @@ import {
 import { RefreshCw } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip as ChartTooltipHost, XAxis, YAxis } from 'recharts';
 import { Panel, PanelHeader } from '@/components/Panel';
+import { dataMatchesRange, presetRange } from '@/lib/insightsRange';
 import { getJson, useResource } from '@/lib/useResource';
 import { tokens } from '@/theme';
 import {
-  ACCENT, BAD, BarList, Body, CONTEXT, CREDIT_LABELS, DayTooltip, FAILURE_ALERT_PCT, Facts, LineKey, METHOD_LABELS, RANGES,
+  ACCENT, BAD, BarList, Body, CONTEXT, CREDIT_LABELS, DayTooltip, FAILURE_ALERT_PCT, Facts, LineKey, METHOD_LABELS,
   Stat, axisProps, compact, fmt, fmtDay, oneDecimal, rupees, stat, tickGap,
 } from './insights/shared';
+import ExportMenu from './insights/ExportMenu';
 import QuestionQuality from './insights/QuestionQuality';
+import RangePicker from './insights/RangePicker';
 import Retention from './insights/Retention';
+import { overviewDatasets } from './insights/exporters';
 
 // ── sections ─────────────────────────────────────────────────────────────────────
 function GrowthPanel({ resource, onRetry, range }) {
@@ -23,7 +27,7 @@ function GrowthPanel({ resource, onRetry, range }) {
     <Panel>
       <PanelHeader
         title="Student growth"
-        description={`New students and students who practised each day, last ${range} days.`}
+        description={`New students and students who practised each day, ${range.label}.`}
         action={
           <ToggleButtonGroup exclusive size="small" value={view} onChange={(_, v) => v && setView(v)} aria-label="Chart or table">
             <ToggleButton value="chart" sx={{ px: 1.25 }}>Chart</ToggleButton>
@@ -49,7 +53,7 @@ function GrowthPanel({ resource, onRetry, range }) {
               <LineKey color={ACCENT} label="Students who practised" />
               <LineKey color={CONTEXT} label="New students" />
             </Box>
-            <Box role="img" aria-label={`Line chart of daily new students and students who practised over ${range} days. Use the table view for exact values.`} sx={{ height: 260 }}>
+            <Box role="img" aria-label={`Line chart of daily new students and students who practised, ${range.label}. Use the table view for exact values.`} sx={{ height: 260 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={series} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
                   <CartesianGrid vertical={false} stroke={tokens.rule} />
@@ -128,8 +132,8 @@ function RevenuePanel({ resource, onRetry, range }) {
               </TableBody>
             </Table>
             <Box sx={{ px: 2, pt: 2, pb: 1 }}>
-              <Typography variant="subtitle2">{`${fmt(newSubscriptions.total)} new subscriptions in the last ${range} days`}</Typography>
-              <Box role="img" aria-label={`Bar chart of new subscriptions per day over ${range} days`} sx={{ height: 110, mt: 1 }}>
+              <Typography variant="subtitle2">{`${fmt(newSubscriptions.total)} new subscriptions ${range.phrase}`}</Typography>
+              <Box role="img" aria-label={`Bar chart of new subscriptions per day, ${range.label}`} sx={{ height: 110, mt: 1 }}>
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={newSubscriptions.series} margin={{ top: 4, right: 8, left: -12, bottom: 0 }}>
                     <CartesianGrid vertical={false} stroke={tokens.rule} />
@@ -220,7 +224,7 @@ function WeakChaptersPanel({ resource, onRetry }) {
 function CreditsPanel({ resource, onRetry, range }) {
   return (
     <Panel>
-      <PanelHeader title="Credits" description={`Where credits came from and where they went, last ${range} days.`} />
+      <PanelHeader title="Credits" description={`Where credits came from and where they went, ${range.label}.`} />
       <Body resource={resource} onRetry={onRetry} height={200}>
         {({ byType, totals }) => {
           const rows = (list) => list.map((t) => ({ id: t.type, label: CREDIT_LABELS[t.type] || t.type, value: Math.abs(t.credits), valueLabel: fmt(Math.abs(t.credits)) }));
@@ -244,7 +248,7 @@ function CreditsPanel({ resource, onRetry, range }) {
 function EvaluatorPanel({ resource, onRetry, range }) {
   return (
     <Panel>
-      <PanelHeader title="AI answer evaluation" description={`Handwritten answer sheets marked by the evaluator, last ${range} days.`} />
+      <PanelHeader title="AI answer evaluation" description={`Handwritten answer sheets marked by the evaluator, ${range.label}.`} />
       <Body resource={resource} onRetry={onRetry} height={260}>
         {({ totals: t, series }) => (
           <>
@@ -260,7 +264,7 @@ function EvaluatorPanel({ resource, onRetry, range }) {
                 <LineKey color={ACCENT} label="Completed" />
                 <LineKey color={BAD} label="Failed" />
               </Box>
-              <Box role="img" aria-label={`Stacked bar chart of completed and failed evaluations per day over ${range} days`} sx={{ height: 140 }}>
+              <Box role="img" aria-label={`Stacked bar chart of completed and failed evaluations per day, ${range.label}`} sx={{ height: 140 }}>
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={series} margin={{ top: 4, right: 8, left: -12, bottom: 0 }}>
                     <CartesianGrid vertical={false} stroke={tokens.rule} />
@@ -283,7 +287,7 @@ function EvaluatorPanel({ resource, onRetry, range }) {
 function ReferralsPanel({ resource, onRetry, range }) {
   return (
     <Panel>
-      <PanelHeader title="Referrals" description={`Friends invited by students, last ${range} days.`} />
+      <PanelHeader title="Referrals" description={`Friends invited by students, ${range.label}.`} />
       <Body resource={resource} onRetry={onRetry} height={200}>
         {({ totals: t, byMethod }) => (
           <>
@@ -305,27 +309,39 @@ function ReferralsPanel({ resource, onRetry, range }) {
 }
 
 // ── page ─────────────────────────────────────────────────────────────────────────
-function OverviewTab({ range, tick, onUpdated }) {
+function OverviewTab({ range, tick, onUpdated, onExport }) {
   const fresh = tick > 0 ? '&refresh=1' : '';
-  const insight = (name) => (signal) => getJson(`/analytics/insights/${name}?days=${range}${fresh}`, signal);
+  const insight = (name) => (signal) => getJson(`/analytics/insights/${name}?${range.query}${fresh}`, signal);
 
   const [analytics, reloadAnalytics] = useResource((signal) => getJson('/analytics', signal), [tick]);
   const [learning, reloadLearning] = useResource((signal) => getJson(`/analytics/insights/learning${tick > 0 ? '?refresh=1' : ''}`, signal), [tick]);
-  const [growth, reloadGrowth] = useResource(insight('growth'), [range, tick]);
-  const [revenue, reloadRevenue] = useResource(insight('revenue'), [range, tick]);
-  const [credits, reloadCredits] = useResource(insight('credits'), [range, tick]);
-  const [evaluator, reloadEvaluator] = useResource(insight('evaluator'), [range, tick]);
-  const [referrals, reloadReferrals] = useResource(insight('referrals'), [range, tick]);
+  const [growth, reloadGrowth] = useResource(insight('growth'), [range.query, tick]);
+  const [revenue, reloadRevenue] = useResource(insight('revenue'), [range.query, tick]);
+  const [credits, reloadCredits] = useResource(insight('credits'), [range.query, tick]);
+  const [evaluator, reloadEvaluator] = useResource(insight('evaluator'), [range.query, tick]);
+  const [referrals, reloadReferrals] = useResource(insight('referrals'), [range.query, tick]);
 
   const signedPct = (n) => `${n > 0 ? '+' : ''}${n}%`;
   const generatedAt = growth.data?.generatedAt;
   useEffect(() => { onUpdated(generatedAt); }, [generatedAt, onUpdated]);
 
+  // Files are offered only when every figure has loaded for the range on screen.
+  const exportSets = useMemo(() => {
+    const byRange = { growth, revenue, credits, evaluator, referrals };
+    const ready = [analytics, learning, ...Object.values(byRange)].every((r) => r.status === 'ready' && r.data);
+    if (!ready || !Object.values(byRange).every((r) => dataMatchesRange(range, r.data))) return null;
+    return overviewDatasets({ analytics: analytics.data, learning: learning.data, growth: growth.data, revenue: revenue.data, credits: credits.data, evaluator: evaluator.data, referrals: referrals.data });
+  }, [analytics, learning, growth, revenue, credits, evaluator, referrals, range]);
+  useEffect(() => {
+    onExport(exportSets);
+    return () => onExport(null);
+  }, [exportSets, onExport]);
+
   return (
     <>
       <Box sx={{ display: 'grid', gap: '1px', bgcolor: tokens.rule, border: `1px solid ${tokens.rule}`, borderRadius: '6px', overflow: 'hidden', mb: 2.5, gridTemplateColumns: { xs: 'repeat(2, 1fr)', md: 'repeat(5, 1fr)' } }}>
         <Stat resource={analytics} pick={stat('Students', (d) => ({ value: fmt(d.overview.totalStudents), note: `${fmt(d.overview.activeLast7Days)} active in the last 7 days (${d.overview.engagementRate7d}%)` }))} />
-        <Stat resource={growth} pick={stat(`New students, ${range} days`, (d) => ({ value: fmt(d.totals.signups), note: d.totals.signupsChangePct == null ? 'No earlier period to compare' : `${signedPct(d.totals.signupsChangePct)} vs the ${range} days before` }))} />
+        <Stat resource={growth} pick={stat(`New students, ${range.short}`, (d) => ({ value: fmt(d.totals.signups), note: d.totals.signupsChangePct == null ? 'No earlier period to compare' : `${signedPct(d.totals.signupsChangePct)} vs ${range.before}` }))} />
         <Stat resource={growth} pick={stat('Students who practised', (d) => ({ value: fmt(d.totals.practisingStudents), note: `${d.totals.practisingShare}% of all students` }))} />
         <Stat resource={revenue} pick={stat('Paying subscribers', (d) => ({ value: fmt(d.totals.payingSubscribers), note: `${d.totals.conversionPct}% of all students` }))} />
         <Stat resource={revenue} pick={stat('Estimated revenue per month', (d) => ({ value: rupees(d.totals.estMonthlyRevenue), note: 'List prices, before Play fees' }))} />
@@ -357,17 +373,18 @@ const TABS = [
 export default function Insights() {
   const [params, setParams] = useSearchParams();
   const tab = TABS.some((t) => t.id === params.get('tab')) ? params.get('tab') : 'overview';
-  const [range, setRange] = useState(30);
+  const [range, setRange] = useState(() => presetRange(30));
   const [tick, setTick] = useState(0); // > 0 means "skip the server's cache"
   const [updatedAt, setUpdatedAt] = useState(null);
+  const [exportSets, setExportSets] = useState(null); // CSV files the open tab can offer, or null while it loads
 
-  const changeRange = (_, value) => {
-    if (!value) return;
-    setRange(value);
+  const changeRange = (next) => {
+    setRange(next);
     setTick(0);
   };
   const changeTab = (_, value) => {
     setUpdatedAt(null);
+    setExportSets(null);
     setParams(value === 'overview' ? {} : { tab: value }, { replace: true });
   };
 
@@ -380,18 +397,15 @@ export default function Insights() {
             How the student base, content and learning are doing. Counts only, no student names.
           </Typography>
         </Box>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+        <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 1.5 }}>
           {updatedAt && (
-            <Typography variant="caption" color="text.secondary">
+            <Typography variant="caption" color="text.secondary" sx={{ lineHeight: '40px' }}>
               {`Updated ${new Date(updatedAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`}
             </Typography>
           )}
-          <Button variant="outlined" size="small" startIcon={<RefreshCw size={14} />} onClick={() => setTick((n) => n + 1)}>Refresh</Button>
-          {tab !== 'retention' && (
-            <ToggleButtonGroup exclusive size="small" value={range} onChange={changeRange} aria-label="Time range">
-              {RANGES.map((d) => <ToggleButton key={d} value={d} sx={{ px: 1.5 }}>{`${d} days`}</ToggleButton>)}
-            </ToggleButtonGroup>
-          )}
+          <Button variant="outlined" size="small" startIcon={<RefreshCw size={14} />} onClick={() => setTick((n) => n + 1)} sx={{ height: 40 }}>Refresh</Button>
+          <ExportMenu datasets={exportSets} />
+          {tab !== 'retention' && <RangePicker range={range} onChange={changeRange} />}
         </Box>
       </Box>
 
@@ -400,9 +414,9 @@ export default function Insights() {
       </Tabs>
 
       <Box id="insights-panel" role="tabpanel" aria-labelledby={`insights-tab-${tab}`}>
-        {tab === 'overview' && <OverviewTab range={range} tick={tick} onUpdated={setUpdatedAt} />}
-        {tab === 'quality' && <QuestionQuality range={range} tick={tick} onUpdated={setUpdatedAt} />}
-        {tab === 'retention' && <Retention tick={tick} onUpdated={setUpdatedAt} />}
+        {tab === 'overview' && <OverviewTab range={range} tick={tick} onUpdated={setUpdatedAt} onExport={setExportSets} />}
+        {tab === 'quality' && <QuestionQuality range={range} tick={tick} onUpdated={setUpdatedAt} onExport={setExportSets} />}
+        {tab === 'retention' && <Retention tick={tick} onUpdated={setUpdatedAt} onExport={setExportSets} />}
       </Box>
     </Box>
   );

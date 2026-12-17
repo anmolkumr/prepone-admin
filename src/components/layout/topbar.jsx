@@ -15,6 +15,7 @@ const STATIC = {
   '/mock-tests/new': ['Tests', 'Mock tests', 'New test'],
   '/review': ['Quality', 'Review questions'],
   '/insights': ['Quality', 'Business insights'],
+  '/team': ['Operations', 'Admin team'],
   '/notifications': ['Operations', 'Send notifications'],
   '/system-health': ['Operations', 'System health'],
 };

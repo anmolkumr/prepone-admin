@@ -7,7 +7,6 @@ import { tokens } from '@/theme';
 export const ACCENT = '#5A32A3';
 export const CONTEXT = '#B4BAC8';
 export const BAD = tokens.red;
-export const RANGES = [7, 30, 90];
 // Failure rates at or above this are flagged in red.
 export const FAILURE_ALERT_PCT = 10;
 
@@ -17,19 +16,7 @@ export const oneDecimal = (n) => +Number(n || 0).toFixed(1);
 export const compact = (v) => (v >= 1000 ? `${+(v / 1000).toFixed(1)}K` : v);
 export const fmtDay = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 
-export const CREDIT_LABELS = {
-  signup_bonus: 'Signup bonus',
-  iap_topup_purchase: 'Credit top-ups bought',
-  subscription_allowance_refresh: 'Monthly subscription credits',
-  admin_grant: 'Granted by an admin',
-  refund: 'Refunds',
-  evaluation_spend_subscription: 'Evaluations paid with subscription credits',
-  evaluation_spend_topup: 'Evaluations paid with top-up credits',
-  evaluation_spend_unlimited: 'Evaluations on unlimited plans',
-  rewarded_ad: 'Rewarded ads watched',
-  referral_reward: 'Referral rewards',
-};
-export const METHOD_LABELS = { register: 'Entered a code at signup', google_login: 'Entered a code at Google sign-in', in_app_redeem: 'Entered a code in the app' };
+export { CREDIT_LABELS, METHOD_LABELS } from './labels';
 
 // ── shared pieces ────────────────────────────────────────────────────────────────
 export function Body({ resource, onRetry, height = 160, children }) {

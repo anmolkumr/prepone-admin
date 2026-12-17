@@ -36,6 +36,7 @@ import { toast } from 'sonner';
 import { Panel, PanelHeader } from '@/components/Panel';
 import { API_BASE_URL, authHeaders } from '@/lib/api';
 import { tokens } from '@/theme';
+import PythonServicesPanel from './system/PythonServicesPanel';
 
 function parseNumber(val) {
   if (typeof val === 'number') return val;
@@ -317,6 +318,8 @@ export default function SystemHealth() {
           </Box>
         </Box>
       </Panel>
+
+      <PythonServicesPanel />
 
       {/* Core Services Grid */}
       <Panel sx={{ mb: 3 }}>

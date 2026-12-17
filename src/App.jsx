@@ -23,6 +23,7 @@ const KnowledgeGraph = lazy(() => import('./pages/KnowledgeGraph'));
 const NotificationSender = lazy(() => import('./pages/NotificationSender'));
 const AutomaticNudges = lazy(() => import('./pages/AutomaticNudges'));
 const Students = lazy(() => import('./pages/Students'));
+const Team = lazy(() => import('./pages/Team'));
 const Workshops = lazy(() => import('./pages/Workshops'));
 const ScheduledJobs = lazy(() => import('./pages/ScheduledJobs'));
 const SystemHealth = lazy(() => import('./pages/SystemHealth'));
@@ -109,6 +110,7 @@ const AppRoutes = () => (
     <Route path="/notifications" element={page(<NotificationSender />)} />
     <Route path="/automatic-nudges" element={page(<AutomaticNudges />)} />
     <Route path="/students" element={page(<Students />)} />
+    <Route path="/team" element={page(<Team />)} />
     <Route path="/workshops" element={page(<Workshops />)} />
     <Route path="/review" element={page(<Review />)} />
     <Route path="/question-reviewer" element={<LegacyReview />} />

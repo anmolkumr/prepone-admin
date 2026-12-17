@@ -15,6 +15,7 @@ import { getJson, sendJson } from '@/lib/useResource';
 import { tokens } from '@/theme';
 import CardEditor from './flashcards/CardEditor';
 import GenerateDrawer from './flashcards/GenerateDrawer';
+import SubjectGenerateDialog from './flashcards/SubjectGenerateDialog';
 
 const fmt = (n) => Number(n || 0).toLocaleString('en-IN');
 const PAGE_SIZE = 25;
@@ -131,6 +132,7 @@ export default function Flashcards() {
   // actions
   const [editor, setEditor] = useState({ open: false, mode: 'create', card: null });
   const [generating, setGenerating] = useState(false);
+  const [generatingSubject, setGeneratingSubject] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null); // card | 'selected'
   const [busy, setBusy] = useState(false);
 
@@ -169,6 +171,9 @@ export default function Flashcards() {
           <Typography color="text.secondary" sx={{ mt: 0.5 }}>{`Revision cards students review with spaced repetition, for ${board} Class ${classId}.`}</Typography>
         </Box>
         <Box sx={{ display: 'flex', gap: 1 }}>
+          <Tooltip title={subject ? '' : 'Pick a subject first'}>
+            <span><Button variant="outlined" disabled={!subject} onClick={() => setGeneratingSubject(true)}>Write for whole subject</Button></span>
+          </Tooltip>
           <Tooltip title={chapter ? '' : 'Pick a chapter first'}>
             <span><Button variant="outlined" startIcon={<Sparkles size={16} />} disabled={!chapter} onClick={() => setGenerating(true)}>Write with AI</Button></span>
           </Tooltip>
@@ -304,6 +309,7 @@ export default function Flashcards() {
 
       <CardEditor open={editor.open} mode={editor.mode} card={editor.card} chapter={chapter}
         onClose={() => setEditor((e) => ({ ...e, open: false }))} onSaved={() => { setEditor((e) => ({ ...e, open: false })); refresh(); }} onDelete={(c) => setDeleteTarget(c)} />
+      <SubjectGenerateDialog open={generatingSubject} subject={subject} board={board} onClose={() => setGeneratingSubject(false)} onDone={() => { setGeneratingSubject(false); setVisibility('hidden'); refresh(); }} />
       <GenerateDrawer open={generating} subject={subject} chapter={chapter} onClose={() => setGenerating(false)} onSaved={() => { setGenerating(false); refresh(); }} />
 
       <Dialog open={Boolean(deleteTarget)} onClose={busy ? undefined : () => setDeleteTarget(null)} maxWidth="xs" fullWidth>

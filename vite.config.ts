@@ -45,6 +45,14 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true,
           secure: false,
         },
+        // Python service (question generation, flashcards, status). Only these paths are forwarded, so the
+        // rest of its surface (dashboard, Atlas sync, dedup deletes...) is not reachable through the dev
+        // server or a tunnel to it. Python still checks the admin token on each of them.
+        "^/py/api/v1/(qgen|flashcards|admin)(/|$)": {
+          target: env.VITE_DEV_PY_TARGET || "http://127.0.0.1:8001",
+          changeOrigin: true,
+          rewrite: (path: string) => path.replace(/^\/py/, ""),
+        },
       },
     },
     plugins: [

@@ -1,9 +1,10 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Box, Skeleton, Typography } from '@mui/material';
 import { Panel, PanelHeader } from '@/components/Panel';
 import { getJson, useResource } from '@/lib/useResource';
 import { tokens } from '@/theme';
 import { Body, fmt, fmtDay } from './shared';
+import { retentionDatasets } from './exporters';
 
 // One hue, light to dark with the percentage. Text flips to white once the fill is dark enough.
 const cellStyle = (pct) => {
@@ -98,13 +99,19 @@ function Heatmap({ data }) {
   );
 }
 
-export default function Retention({ tick, onUpdated }) {
+export default function Retention({ tick, onUpdated, onExport }) {
   const [resource, reload] = useResource(
     (signal) => getJson(`/analytics/insights/retention${tick > 0 ? '?refresh=1' : ''}`, signal),
     [tick]
   );
   const generatedAt = resource.data?.generatedAt;
   useEffect(() => { onUpdated(generatedAt); }, [generatedAt, onUpdated]);
+
+  const exportSets = useMemo(() => (resource.status === 'ready' && resource.data ? retentionDatasets(resource.data) : null), [resource]);
+  useEffect(() => {
+    onExport(exportSets);
+    return () => onExport(null);
+  }, [exportSets, onExport]);
 
   return (
     <>

@@ -4,7 +4,7 @@ import {
   Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, IconButton, InputAdornment,
   Menu, MenuItem, Skeleton, Table, TableBody, TableCell, TableHead, TablePagination, TableRow, TextField, Tooltip, Typography,
 } from '@mui/material';
-import { FileUp, Plus, Search, Trash2 } from 'lucide-react';
+import { FileUp, Plus, Search, Sparkles, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import LatexRenderer from '@/components/LatexRenderer';
 import { Bubble } from '@/components/Bubble';
@@ -15,6 +15,7 @@ import { getJson, sendJson } from '@/lib/useResource';
 import { tokens } from '@/theme';
 import QuestionEditor, { QUESTION_TYPES, typeLabel } from './questions/QuestionEditor';
 import ImportDrawer from './questions/ImportDrawer';
+import GenerateDrawer from './questions/GenerateDrawer';
 
 const fmt = (n) => Number(n || 0).toLocaleString('en-IN');
 const PAGE_SIZES = [25, 50, 100];
@@ -131,6 +132,7 @@ export default function Questions() {
   // ── editor, import, delete ──
   const [editor, setEditor] = useState({ open: false, mode: 'edit', question: null });
   const [importOpen, setImportOpen] = useState(params.get('import') === '1');
+  const [generating, setGenerating] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null); // question | 'selected'
   const [busy, setBusy] = useState(false);
   const [diffAnchor, setDiffAnchor] = useState(null);
@@ -181,6 +183,9 @@ export default function Questions() {
           <Typography color="text.secondary" sx={{ mt: 0.5 }}>{`The question bank for ${board} Class ${classId}. Pick a chapter on the left.`}</Typography>
         </Box>
         <Box sx={{ display: 'flex', gap: 1 }}>
+          <Tooltip title={subject ? '' : 'Pick a subject first'}>
+            <span><Button variant="outlined" startIcon={<Sparkles size={16} />} disabled={!subject} onClick={() => setGenerating(true)}>Write with AI</Button></span>
+          </Tooltip>
           <Button variant="outlined" startIcon={<FileUp size={16} />} onClick={() => setImportOpen(true)} >Import CSV</Button>
           <Tooltip title={canAdd ? '' : 'Pick a chapter first'}>
             <span><Button variant="contained" startIcon={<Plus size={16} />} disabled={!canAdd} onClick={() => setEditor({ open: true, mode: 'create', question: null })}>Add question</Button></span>
@@ -334,6 +339,7 @@ export default function Questions() {
       />
 
       <ImportDrawer open={importOpen} onClose={closeImport} syllabus={subjects} subject={subject} chapter={chapter} board={board} classId={classId} onImported={refresh} />
+      <GenerateDrawer open={generating} onClose={() => setGenerating(false)} subject={subject} chapter={chapter} board={board} classId={classId} onSaved={() => { setGenerating(false); refresh(); }} />
 
       <Dialog open={Boolean(deleteTarget)} onClose={busy ? undefined : () => setDeleteTarget(null)} maxWidth="xs" fullWidth>
         <DialogTitle>{deleteTarget === 'selected' ? `Delete ${fmt(selected.size)} questions?` : 'Delete this question?'}</DialogTitle>

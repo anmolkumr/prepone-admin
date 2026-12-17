@@ -1,18 +1,21 @@
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Box, Button, IconButton, Table, TableBody, TableCell, TableHead, TableRow, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import { ChevronDown } from 'lucide-react';
 import LatexRenderer from '@/components/LatexRenderer';
 import { Panel, PanelHeader } from '@/components/Panel';
+import { dataMatchesRange } from '@/lib/insightsRange';
 import { getJson, useResource } from '@/lib/useResource';
 import { tokens } from '@/theme';
 import { ACCENT, BAD, BarList, Body, CONTEXT, fmt } from './shared';
+import { qualityDatasets } from './exporters';
+import { LENS_LABELS } from './labels';
 
 const LENSES = [
-  { id: 'keyMayBeWrong', label: 'Answer key may be wrong', rule: (t) => `Students keep choosing the same wrong option: one wrong option picked by ${t.keyWrongDominantPct}% or more, while ${t.keyWrongCorrectMaxPct}% or fewer get it right. Check the key and the wording before the next test.` },
-  { id: 'difficultyOff', label: 'Difficulty looks off', rule: (t) => `Marked easy but ${t.easyMaxCorrectPct}% or fewer answer it correctly, or marked hard but more than ${t.hardMinCorrectPct}% do. Change the difficulty label.` },
-  { id: 'oftenSkipped', label: 'Often skipped', rule: () => 'Students leave these blank more than most. The wording or the data given may be unclear.' },
-  { id: 'slowToAnswer', label: 'Slow to answer', rule: () => 'Students spend the longest on these. They may be too long or too hard for the marks.' },
+  { id: 'keyMayBeWrong', label: LENS_LABELS.keyMayBeWrong, rule: (t) => `Students keep choosing the same wrong option: one wrong option picked by ${t.keyWrongDominantPct}% or more, while ${t.keyWrongCorrectMaxPct}% or fewer get it right. Check the key and the wording before the next test.` },
+  { id: 'difficultyOff', label: LENS_LABELS.difficultyOff, rule: (t) => `Marked easy but ${t.easyMaxCorrectPct}% or fewer answer it correctly, or marked hard but more than ${t.hardMinCorrectPct}% do. Change the difficulty label.` },
+  { id: 'oftenSkipped', label: LENS_LABELS.oftenSkipped, rule: () => 'Students leave these blank more than most. The wording or the data given may be unclear.' },
+  { id: 'slowToAnswer', label: LENS_LABELS.slowToAnswer, rule: () => 'Students spend the longest on these. They may be too long or too hard for the marks.' },
 ];
 
 const secs = (n) => (n >= 60 ? `${Math.floor(n / 60)}m ${Math.round(n % 60)}s` : `${Math.round(n)}s`);
@@ -127,20 +130,29 @@ function Lenses({ data }) {
   );
 }
 
-export default function QuestionQuality({ range, tick, onUpdated }) {
+export default function QuestionQuality({ range, tick, onUpdated, onExport }) {
   const [resource, reload] = useResource(
-    (signal) => getJson(`/analytics/insights/questions?days=${range}${tick > 0 ? '&refresh=1' : ''}`, signal),
-    [range, tick]
+    (signal) => getJson(`/analytics/insights/questions?${range.query}${tick > 0 ? '&refresh=1' : ''}`, signal),
+    [range.query, tick]
   );
   const generatedAt = resource.data?.generatedAt;
   useEffect(() => { onUpdated(generatedAt); }, [generatedAt, onUpdated]);
+
+  const exportSets = useMemo(
+    () => (resource.status === 'ready' && dataMatchesRange(range, resource.data) ? qualityDatasets(resource.data) : null),
+    [resource, range]
+  );
+  useEffect(() => {
+    onExport(exportSets);
+    return () => onExport(null);
+  }, [exportSets, onExport]);
 
   return (
     <Box sx={{ display: 'grid', gap: 2.5, gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 3fr) minmax(0, 1fr)' }, alignItems: 'start' }}>
       <Panel>
         <PanelHeader
           title="Questions to fix"
-          description={`Based on how students answered in mock tests over the last ${range} days. These are signals to check, not verdicts.`}
+          description={`Based on how students answered in mock tests ${range.phrase}. These are signals to check, not verdicts.`}
         />
         <Body resource={resource} onRetry={reload} height={320}>{(data) => <Lenses data={data} />}</Body>
       </Panel>
