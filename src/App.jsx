@@ -26,6 +26,7 @@ const Students = lazy(() => import('./pages/Students'));
 const Team = lazy(() => import('./pages/Team'));
 const Workshops = lazy(() => import('./pages/Workshops'));
 const ScheduledJobs = lazy(() => import('./pages/ScheduledJobs'));
+const Gating = lazy(() => import('./pages/Gating'));
 const SystemHealth = lazy(() => import('./pages/SystemHealth'));
 const Insights = lazy(() => import('./pages/Insights'));
 const Review = lazy(() => import('./pages/Review'));
@@ -117,6 +118,7 @@ const AppRoutes = () => (
     <Route path="/insights" element={page(<Insights />)} />
     <Route path="/system-health" element={page(<SystemHealth />)} />
     <Route path="/scheduled-jobs" element={page(<ScheduledJobs />)} />
+    <Route path="/gating" element={page(<Gating />)} />
 
     <Route path="*" element={page(<NotFound />)} />
   </Routes>
