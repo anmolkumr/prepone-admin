@@ -25,6 +25,7 @@ const AutomaticNudges = lazy(() => import('./pages/AutomaticNudges'));
 const Students = lazy(() => import('./pages/Students'));
 const Team = lazy(() => import('./pages/Team'));
 const Workshops = lazy(() => import('./pages/Workshops'));
+const DemoLeads = lazy(() => import('./pages/DemoLeads'));
 const ScheduledJobs = lazy(() => import('./pages/ScheduledJobs'));
 const Gating = lazy(() => import('./pages/Gating'));
 const SystemHealth = lazy(() => import('./pages/SystemHealth'));
@@ -113,6 +114,7 @@ const AppRoutes = () => (
     <Route path="/students" element={page(<Students />)} />
     <Route path="/team" element={page(<Team />)} />
     <Route path="/workshops" element={page(<Workshops />)} />
+    <Route path="/demo-leads" element={page(<DemoLeads />)} />
     <Route path="/review" element={page(<Review />)} />
     <Route path="/question-reviewer" element={<LegacyReview />} />
     <Route path="/insights" element={page(<Insights />)} />
