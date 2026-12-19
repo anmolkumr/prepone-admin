@@ -43,6 +43,7 @@ export const DEMO_CONTACT_STATUS = {
   demo_done: { label: 'Demo done', color: '#7C3AED', bgcolor: '#F3E8FF' },
   converted: { label: 'Converted', color: tokens.green, bgcolor: tokens.greenTint },
   not_interested: { label: 'Not interested', color: tokens.red, bgcolor: tokens.redTint },
+  rejected_by_ai: { label: 'Rejected by AI', color: '#9F1239', bgcolor: '#FFE4E6' },
 };
 
 export const DEMO_WA_STATUS = {
