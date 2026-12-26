@@ -14,6 +14,10 @@ import {
   Clock,
   Lock,
   FileQuestion,
+  History,
+  Image as ImageIcon,
+  Palette,
+  ToggleRight,
   Layers,
   LayoutDashboard,
   LogOut,
@@ -70,6 +74,15 @@ const buildSections = (classId) => [
     ],
   },
   {
+    heading: 'Experience',
+    items: [
+      { title: 'App design', icon: Palette, to: '/experience', match: ['/experience/edit'], exact: '/experience' },
+      { title: 'Features & maintenance', icon: ToggleRight, to: '/experience/features', match: ['/experience/features'] },
+      { title: 'Releases', icon: History, to: '/experience/releases', match: ['/experience/releases'] },
+      { title: 'Media library', icon: ImageIcon, to: '/experience/media', match: ['/experience/media'] },
+    ],
+  },
+  {
     heading: 'Operations',
     items: [
       { title: 'Students & credits', icon: Users, to: '/students', match: ['/students'] },
@@ -85,7 +98,7 @@ const buildSections = (classId) => [
   },
 ];
 
-const matches = (pathname, item) => item.match.some((m) => pathname === m || pathname.startsWith(`${m}/`));
+const matches = (pathname, item) => pathname === item.exact || item.match.some((m) => pathname === m || pathname.startsWith(`${m}/`));
 
 const itemSx = (active) => ({
   position: 'relative',

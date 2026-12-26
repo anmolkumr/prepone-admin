@@ -5,6 +5,10 @@ import { tokens } from '@/theme';
 import { HEALTH_LABEL, useHealth } from '@/lib/useHealth';
 
 const STATIC = {
+  '/experience': ['Experience', 'App design'],
+  '/experience/features': ['Experience', 'Features and maintenance'],
+  '/experience/releases': ['Experience', 'Releases'],
+  '/experience/media': ['Experience', 'Media library'],
   '/': ['Overview'],
   '/syllabus': ['Content', 'Syllabus'],
   '/questions': ['Content', 'Questions'],

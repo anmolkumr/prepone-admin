@@ -1,0 +1,199 @@
+// Pure helpers for the Experience designer. The API (services/experience/schema.js) is the real validator;
+// these only shape what the editors hold into what it accepts, and what the preview draws.
+
+export const CONTAINERS = ['section', 'row', 'column', 'grid', 'carousel', 'quick_actions'];
+
+// Which properties each component offers in the editor.
+export const PROPS = {
+  section: ['title'],
+  row: [],
+  column: [],
+  grid: ['columns'],
+  carousel: [],
+  quick_actions: ['columns'],
+  spacer: ['height'],
+  text: ['title', 'style', 'foreground'],
+  markdown: ['body'],
+  image: ['image', 'aspectRatio', 'title', 'action'],
+  icon: ['icon', 'foreground'],
+  button: ['label', 'action', 'style'],
+  feature_card: ['title', 'subtitle', 'icon', 'image', 'background', 'foreground', 'action'],
+  banner: ['title', 'subtitle', 'icon', 'image', 'background', 'foreground', 'action'],
+  countdown: ['title', 'until'],
+};
+
+export const ICONS = ['book', 'quiz', 'test', 'camera', 'bolt', 'star', 'trophy', 'calendar', 'clock', 'chart', 'gift', 'bell', 'flame', 'lock', 'school', 'people'];
+
+export const LABELS = {
+  native: {
+    live_quiz: 'Live quiz', exam_hero: 'Exam countdown', predicted_paper: 'Predicted paper', bulbul_insight: 'Bulbul insight',
+    streak_rescue: 'Streak rescue', mission: "Today's mission", answer_check: 'Check my answer', tests_practice: 'Test and practice',
+    flashcards_due: 'Flashcards due', referral: 'Invite friends', weak_chapters: 'Weak chapters', last_result: 'Last result', institute: 'Coaching institute',
+  },
+  tabs: { home: 'Home', practice: 'Practice', tests: 'Tests', progress: 'Progress', revise: 'Revise' },
+};
+
+export const title = (s) => String(s || '').replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+export const nodeLabel = (node) => {
+  if (node.type.startsWith('native.')) return `App: ${LABELS.native[node.type.slice(7)] || node.type.slice(7)}`;
+  const text = node.props?.title?.en || node.props?.label?.en;
+  return text ? `${title(node.type)}: ${text}` : title(node.type);
+};
+
+export function nextId(nodes, type) {
+  const used = new Set();
+  const walk = (list) => (list || []).forEach((n) => { used.add(n.id); walk(n.children); });
+  walk(nodes);
+  const stem = type.replace('native.', '').replace(/[^a-z0-9_-]/g, '');
+  let i = 1;
+  while (used.has(`${stem}-${i}`)) i += 1;
+  return `${stem}-${i}`;
+}
+
+export function findNode(nodes, id) {
+  for (const n of nodes || []) {
+    if (n.id === id) return n;
+    const child = findNode(n.children, id);
+    if (child) return child;
+  }
+  return null;
+}
+
+/** 1 for a top-level node. */
+export function depthOf(nodes, id, depth = 1) {
+  for (const n of nodes || []) {
+    if (n.id === id) return depth;
+    const d = depthOf(n.children, id, depth + 1);
+    if (d) return d;
+  }
+  return 0;
+}
+
+export const updateNode = (nodes, id, change) => nodes.map((n) => {
+  if (n.id === id) return change(n);
+  return n.children ? { ...n, children: updateNode(n.children, id, change) } : n;
+});
+
+export const removeNode = (nodes, id) => nodes
+  .filter((n) => n.id !== id)
+  .map((n) => (n.children ? { ...n, children: removeNode(n.children, id) } : n));
+
+export const addNode = (nodes, parentId, node) => (parentId
+  ? updateNode(nodes, parentId, (p) => ({ ...p, children: [...(p.children || []), node] }))
+  : [...nodes, node]);
+
+/** Moves a node to where `targetId` is, among the same siblings. Other moves are ignored. */
+export function moveNode(nodes, id, targetId) {
+  const from = nodes.findIndex((n) => n.id === id);
+  const to = nodes.findIndex((n) => n.id === targetId);
+  if (from >= 0 && to >= 0) {
+    const next = [...nodes];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    return next;
+  }
+  return nodes.map((n) => (n.children ? { ...n, children: moveNode(n.children, id, targetId) } : n));
+}
+
+export function shiftNode(nodes, id, by) {
+  const i = nodes.findIndex((n) => n.id === id);
+  if (i >= 0) {
+    const j = i + by;
+    return j < 0 || j >= nodes.length ? nodes : moveNode(nodes, id, nodes[j].id);
+  }
+  return nodes.map((n) => (n.children ? { ...n, children: shiftNode(n.children, id, by) } : n));
+}
+
+// Drops what was left empty, so the API never sees { en: '', hi: '' } or a blank colour. A text with one
+// language filled is kept: the API then says which language is missing.
+export function clean(value) {
+  if (Array.isArray(value)) return value.map(clean).filter((v) => v !== undefined);
+  if (value && typeof value === 'object') {
+    if (Object.keys(value).every((k) => k === 'en' || k === 'hi') && Object.keys(value).length) {
+      const en = (value.en || '').trim() ? value.en : '';
+      const hi = (value.hi || '').trim() ? value.hi : '';
+      return en || hi ? { en, hi } : undefined;
+    }
+    const out = {};
+    for (const [k, v] of Object.entries(value)) {
+      const c = clean(v);
+      if (c !== undefined) out[k] = c;
+    }
+    return Object.keys(out).length ? out : undefined;
+  }
+  return value === '' || value === null || value === undefined ? undefined : value;
+}
+
+export function cleanBody(type, body) {
+  const out = clean(body) || {};
+  // Lists the API requires even when empty.
+  if (type === 'layout') out.sections = out.sections || [];
+  if (type === 'page') out.blocks = out.blocks || [];
+  if (type === 'navigation') out.tabs = out.tabs || [];
+  return out;
+}
+
+export function emptyBody(type) {
+  if (type === 'theme') return { light: {}, dark: {} };
+  if (type === 'layout') return { sections: Object.keys(LABELS.native).map((id) => ({ id: `${id}-1`, type: `native.${id}` })) };
+  if (type === 'navigation') return { tabs: Object.keys(LABELS.tabs).map((id) => ({ id })) };
+  if (type === 'page') return { title: {}, blocks: [] };
+  if (type === 'message') return { format: 'popup', placement: 'app_open', title: {}, actions: [], dismissible: true };
+  return {};
+}
+
+const SAMPLE_HOME = ['exam_hero', 'mission', 'tests_practice'].map((id) => ({ id: `s-${id}`, type: `native.${id}` }));
+
+// Components that use the theme's colours, so a theme can be judged.
+const both = (text) => ({ en: text, hi: text });
+const SAMPLE_THEME = [
+  { id: 's-count', type: 'countdown', props: { title: both('Sample countdown'), until: new Date(Date.now() + 30 * 86400000).toISOString() } },
+  { id: 's-card', type: 'feature_card', props: { title: both('Sample card'), subtitle: both('Icons and buttons take the main colour'), icon: 'flame' } },
+  { id: 's-button', type: 'button', props: { label: both('Sample button'), action: { type: 'dismiss' } } },
+  { id: 's-outline', type: 'button', props: { label: both('Second button'), style: 'secondary', action: { type: 'dismiss' } } },
+];
+
+/** What the phone preview draws for the draft being edited. */
+export function previewPayload(type, body, { language = 'en', dark = false } = {}) {
+  const b = cleanBody(type, body);
+  const config = { schema: 1, revision: 0, home: SAMPLE_HOME };
+  let page = null;
+  if (type === 'theme') Object.assign(config, { theme: b, home: SAMPLE_THEME });
+  if (type === 'layout') config.home = b.sections;
+  if (type === 'navigation') config.nav = b.tabs;
+  if (type === 'page') page = b;
+  if (type === 'message') {
+    // The preview has no popup; show the message as the page it would interrupt with.
+    page = {
+      title: b.title,
+      blocks: [
+        ...(b.image ? [{ id: 'm-image', type: 'image', props: { image: b.image } }] : []),
+        ...(b.body ? [{ id: 'm-body', type: 'text', props: { body: b.body } }] : []),
+        ...(b.actions || []).map((a, i) => ({ id: `m-action-${i}`, type: 'button', props: { label: a.label, action: a.action, style: i ? 'secondary' : 'primary' } })),
+      ],
+    };
+  }
+  return { type: 'experience-preview', config, page, language, dark };
+}
+
+/** A lighter or darker shade, for suggesting dark-mode colours from light ones. */
+export function mix(hex, toward, amount) {
+  if (!/^#[0-9a-f]{6}$/i.test(hex || '')) return undefined;
+  const a = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const b = [1, 3, 5].map((i) => parseInt(toward.slice(i, i + 2), 16));
+  return `#${a.map((v, i) => Math.round(v + (b[i] - v) * amount).toString(16).padStart(2, '0')).join('')}`.toUpperCase();
+}
+
+export const darkFromLight = (light = {}) => clean({
+  primary: mix(light.primary, '#FFFFFF', 0.35),
+  secondary: mix(light.secondary, '#FFFFFF', 0.35),
+}) || {};
+
+// <input type="datetime-local"> holds India time; the API wants the offset spelled out.
+export const toIso = (local) => (local ? `${local}:00+05:30` : null);
+export function toLocal(iso) {
+  if (!iso) return '';
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return '';
+  return new Date(t + 5.5 * 3600000).toISOString().slice(0, 16);
+}

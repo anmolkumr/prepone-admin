@@ -31,6 +31,11 @@ const Gating = lazy(() => import('./pages/Gating'));
 const SystemHealth = lazy(() => import('./pages/SystemHealth'));
 const Insights = lazy(() => import('./pages/Insights'));
 const Review = lazy(() => import('./pages/Review'));
+const ExperienceEntries = lazy(() => import('./pages/experience/Entries'));
+const ExperienceEditor = lazy(() => import('./pages/experience/EntryEditor'));
+const ExperienceOperations = lazy(() => import('./pages/experience/Operations'));
+const ExperienceReleases = lazy(() => import('./pages/experience/Releases'));
+const ExperienceMedia = lazy(() => import('./pages/experience/Media'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
 const queryClient = new QueryClient({
@@ -121,6 +126,12 @@ const AppRoutes = () => (
     <Route path="/system-health" element={page(<SystemHealth />)} />
     <Route path="/scheduled-jobs" element={page(<ScheduledJobs />)} />
     <Route path="/gating" element={page(<Gating />)} />
+
+    <Route path="/experience" element={page(<ExperienceEntries />)} />
+    <Route path="/experience/edit/:id" element={page(<ExperienceEditor />)} />
+    <Route path="/experience/features" element={page(<ExperienceOperations />)} />
+    <Route path="/experience/releases" element={page(<ExperienceReleases />)} />
+    <Route path="/experience/media" element={page(<ExperienceMedia />)} />
 
     <Route path="*" element={page(<NotFound />)} />
   </Routes>
