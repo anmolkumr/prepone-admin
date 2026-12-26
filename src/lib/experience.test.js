@@ -26,3 +26,13 @@ test('preview, colours and times', () => {
   assert.equal(toIso('2027-01-26T00:00'), '2027-01-26T00:00:00+05:30');
   assert.equal(toLocal('2027-01-25T18:30:00Z'), '2027-01-26T00:00');
 });
+
+test('survey editing keeps conditions honest and exports readable rows', async () => {
+  const { newQuestion, pruneConditions, surveyRows } = await import('./experience.js');
+  const q1 = newQuestion([], 'single');
+  const q2 = { ...newQuestion([q1], 'text'), showIf: { question: 'q1', equals: ['a1', 'gone'] } };
+  assert.deepEqual(pruneConditions([q1, q2])[1].showIf.equals, ['a1']);
+  assert.equal(pruneConditions([q2, q1])[0].showIf, undefined);
+  const rows = surveyRows({ questions: [{ id: 'q1', type: 'single', text: { en: 'Daily?' }, choices: [{ id: 'a1', label: { en: 'Yes' } }] }], rows: [{ createdAt: 'd', board: 'BSEB', answers: { q1: 'a1' } }] });
+  assert.deepEqual(rows[1], ['d', 'BSEB', '', '', 'Yes']);
+});

@@ -36,6 +36,8 @@ const ExperienceEditor = lazy(() => import('./pages/experience/EntryEditor'));
 const ExperienceOperations = lazy(() => import('./pages/experience/Operations'));
 const ExperienceReleases = lazy(() => import('./pages/experience/Releases'));
 const ExperienceMedia = lazy(() => import('./pages/experience/Media'));
+const ExperienceResults = lazy(() => import('./pages/experience/Results'));
+const ExperienceFeedback = lazy(() => import('./pages/experience/Feedback'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
 const queryClient = new QueryClient({
@@ -131,6 +133,8 @@ const AppRoutes = () => (
     <Route path="/experience/edit/:id" element={page(<ExperienceEditor />)} />
     <Route path="/experience/features" element={page(<ExperienceOperations />)} />
     <Route path="/experience/releases" element={page(<ExperienceReleases />)} />
+    <Route path="/experience/results/:id" element={page(<ExperienceResults />)} />
+    <Route path="/experience/feedback" element={page(<ExperienceFeedback />)} />
     <Route path="/experience/media" element={page(<ExperienceMedia />)} />
 
     <Route path="*" element={page(<NotFound />)} />

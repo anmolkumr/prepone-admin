@@ -87,17 +87,18 @@ export function Image({ label, value, onChange, accept = 'image/png,image/jpeg,i
   );
 }
 
-export function ActionField({ value, onChange, registry, pages }) {
+export function ActionField({ value, onChange, registry, pages, surveys = [] }) {
   const type = value?.type || '';
   const set = (patch) => onChange({ ...value, ...patch });
   return (
     <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
       <Select
         label="When tapped" value={type} onChange={(t) => onChange(t ? { type: t } : undefined)}
-        options={[['', 'Nothing'], ['route', 'Open an app screen'], ['page', 'Open a custom page'], ['url', 'Open a web link'], ['share', 'Share text'], ['copy', 'Copy text'], ['dismiss', 'Close']]}
+        options={[['', 'Nothing'], ['route', 'Open an app screen'], ['page', 'Open a custom page'], ['survey', 'Open a survey'], ['feedback', 'Ask for feedback'], ['url', 'Open a web link'], ['share', 'Share text'], ['copy', 'Copy text'], ['dismiss', 'Close']]}
       />
       {type === 'route' && <Select label="Screen" value={value.target} onChange={(t) => set({ target: t })} options={registry.routes} />}
       {type === 'page' && <Select label="Page" value={value.target} onChange={(t) => set({ target: t })} options={pages.map((p) => [p.key, p.name || p.key])} />}
+      {type === 'survey' && <Select label="Survey" value={value.target} onChange={(t) => set({ target: t })} options={surveys.map((p) => [p.key, p.name || p.key])} />}
       {type === 'url' && <TextField size="small" label="https address" value={value.url || ''} onChange={(e) => set({ url: e.target.value })} />}
       {(type === 'share' || type === 'copy') && <TextField size="small" label="Text" value={value.text || ''} onChange={(e) => set({ text: e.target.value })} />}
     </Box>

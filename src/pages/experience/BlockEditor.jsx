@@ -29,12 +29,12 @@ function Layers({ nodes, depth, selected, onSelect, onChange, root }) {
   ));
 }
 
-function Property({ name, value, onChange, registry, pages }) {
+function Property({ name, value, onChange, registry, pages, surveys }) {
   if (name === 'title' || name === 'subtitle' || name === 'label') return <Text2 label={title(name)} value={value} onChange={onChange} />;
   if (name === 'body') return <Text2 label="Text (# heading, - bullet, **bold**)" multiline value={value} onChange={onChange} />;
   if (name === 'image') return <Image label="Image" value={value} onChange={onChange} />;
   if (name === 'background' || name === 'foreground') return <Color label={name === 'background' ? 'Background' : 'Text and icon colour'} value={value} onChange={onChange} />;
-  if (name === 'action') return <ActionField value={value} onChange={onChange} registry={registry} pages={pages} />;
+  if (name === 'action') return <ActionField value={value} onChange={onChange} registry={registry} pages={pages} surveys={surveys} />;
   if (name === 'icon') return <Select label="Icon" value={value} onChange={onChange} options={[['', 'None'], ...ICONS.map((i) => [i, title(i)])]} />;
   if (name === 'style') return <Select label="Style" value={value} onChange={onChange} options={['title', 'heading', 'body', 'caption', 'primary', 'secondary']} />;
   if (name === 'columns') return <Num label="Columns" min={1} max={4} value={value} onChange={onChange} />;
@@ -44,7 +44,7 @@ function Property({ name, value, onChange, registry, pages }) {
   return null;
 }
 
-export default function BlockEditor({ nodes, onChange, registry, pages, native }) {
+export default function BlockEditor({ nodes, onChange, registry, pages, surveys, native }) {
   const [selected, setSelected] = useState(null);
   const node = selected ? findNode(nodes, selected) : null;
   const isContainer = node && CONTAINERS.includes(node.type);
@@ -81,7 +81,7 @@ export default function BlockEditor({ nodes, onChange, registry, pages, native }
           </Box>
           {(PROPS[node.type] || []).map((name) => (
             <Property
-              key={`${node.id}-${name}`} name={name} value={node.props?.[name]} registry={registry} pages={pages}
+              key={`${node.id}-${name}`} name={name} value={node.props?.[name]} registry={registry} pages={pages} surveys={surveys}
               onChange={(v) => onChange(updateNode(nodes, node.id, (n) => ({ ...n, props: { ...n.props, [name]: v } })))}
             />
           ))}

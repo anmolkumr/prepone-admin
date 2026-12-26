@@ -6,6 +6,7 @@ import { HEALTH_LABEL, useHealth } from '@/lib/useHealth';
 
 const STATIC = {
   '/experience': ['Experience', 'App design'],
+  '/experience/feedback': ['Experience', 'Student feedback'],
   '/experience/features': ['Experience', 'Features and maintenance'],
   '/experience/releases': ['Experience', 'Releases'],
   '/experience/media': ['Experience', 'Media library'],

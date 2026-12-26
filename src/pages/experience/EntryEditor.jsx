@@ -1,12 +1,14 @@
 // Edit one draft, see it on the phone preview, then publish.
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Alert, Box, Button, Checkbox, CircularProgress, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, FormControlLabel, IconButton, TextField, Typography } from '@mui/material';
 import { ArrowDown, ArrowLeft, ArrowUp } from 'lucide-react';
 import { toast } from 'sonner';
 import { Panel, PanelHeader } from '@/components/Panel';
-import { cleanBody, clean, darkFromLight, emptyBody, LABELS, title } from '@/lib/experience';
+import { cleanBody, clean, darkFromLight, emptyBody, LABELS, TEMPLATES, title } from '@/lib/experience';
 import BlockEditor from './BlockEditor';
+import Campaign from './Campaign';
+import SurveyBuilder from './SurveyBuilder';
 import Preview from './Preview';
 import { ActionField, Audience, Color, Image, Num, Select, Text2, When } from './fields';
 import { xp } from './api';
@@ -64,7 +66,7 @@ function Navigation({ body, set }) {
   );
 }
 
-function Message({ body, set, registry, pages }) {
+function Message({ body, set, registry, pages, surveys }) {
   const actions = body.actions || [];
   const action = (i, patch) => {
     const next = [...actions];
@@ -87,7 +89,7 @@ function Message({ body, set, registry, pages }) {
         <Box key={i} sx={{ display: 'grid', gap: 1 }}>
           <Typography variant="subtitle2">Button {i + 1} (optional)</Typography>
           <Text2 label="Button text" value={actions[i]?.label} onChange={(label) => action(i, { label })} />
-          <ActionField value={actions[i]?.action} onChange={(a) => action(i, { action: a })} registry={registry} pages={pages} />
+          <ActionField value={actions[i]?.action} onChange={(a) => action(i, { action: a })} registry={registry} pages={pages} surveys={surveys} />
         </Box>
       ) : null))}
       <Typography variant="subtitle2">How often</Typography>
@@ -104,6 +106,7 @@ function Message({ body, set, registry, pages }) {
 export default function EntryEditor() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const template = useLocation().state?.template;
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [form, setForm] = useState(null); // { body, audience, startsAt, endsAt, priority }
@@ -113,18 +116,18 @@ export default function EntryEditor() {
 
   useEffect(() => {
     let live = true;
-    Promise.all([xp.get(`/entries/${id}`), xp.get('/registry'), xp.get('/entries?type=page')])
-      .then(([one, registry, pages]) => {
+    Promise.all([xp.get(`/entries/${id}`), xp.get('/registry'), xp.get('/entries?type=page'), xp.get('/entries?type=survey')])
+      .then(([one, registry, pages, surveys]) => {
         if (!live) return;
         const { entry } = one;
         const draft = entry.draft || {};
-        setData({ entry, registry, pages: pages.entries });
-        setForm({ audience: null, startsAt: null, endsAt: null, priority: 0, ...draft, body: { ...emptyBody(entry.type), ...draft.body } });
+        setData({ entry, registry, pages: pages.entries, surveys: surveys.entries });
+        setForm({ audience: null, startsAt: null, endsAt: null, priority: 0, ...draft, body: { ...emptyBody(entry.type), ...(!entry.draft && TEMPLATES[template]?.body), ...draft.body } });
         setDirty(!entry.draft);
       })
       .catch((e) => live && setError(e.message));
     return () => { live = false; };
-  }, [id]);
+  }, [id, template]);
 
   useEffect(() => {
     const warn = (e) => { if (dirty) e.preventDefault(); };
@@ -135,7 +138,7 @@ export default function EntryEditor() {
   if (error) return <Alert severity="error">Could not load this design: {error}</Alert>;
   if (!form) return <CircularProgress />;
 
-  const { entry, registry, pages } = data;
+  const { entry, registry, pages, surveys } = data;
   const change = (patch) => { setForm((f) => ({ ...f, ...patch })); setDirty(true); };
   const set = (patch) => change({ body: { ...form.body, ...patch } });
 
@@ -195,6 +198,7 @@ export default function EntryEditor() {
           <Typography variant="h5" component="h1">{entry.name || title(entry.key)}</Typography>
           <Typography variant="body2" color="text.secondary">{entry.liveVersion ? `Version ${entry.liveVersion} is live` : 'Not published'}{dirty ? ', unsaved changes' : ''}</Typography>
         </Box>
+        {(entry.type === 'survey' || entry.type === 'campaign') && <Button onClick={() => navigate(`/experience/results/${id}`)}>Results</Button>}
         {entry.liveVersion ? <Button color="error" disabled={busy} onClick={unpublish}>Take down</Button> : <Button color="error" disabled={busy} onClick={remove}>Delete</Button>}
         <Button variant="outlined" disabled={busy || !dirty} onClick={() => run(save, 'Draft saved')}>Save draft</Button>
         <Button variant="contained" disabled={busy} onClick={() => setPublishing({ publishAt: null, note: '' })}>Publish…</Button>
@@ -207,12 +211,14 @@ export default function EntryEditor() {
             <Box sx={{ p: 3 }}>
               {entry.type === 'theme' && <Theme body={form.body} set={set} />}
               {entry.type === 'navigation' && <Navigation body={form.body} set={set} />}
-              {entry.type === 'message' && <Message body={form.body} set={set} registry={registry} pages={pages} />}
-              {entry.type === 'layout' && <BlockEditor native nodes={form.body.sections || []} onChange={(sections) => set({ sections })} registry={registry} pages={pages} />}
+              {entry.type === 'message' && <Message body={form.body} set={set} registry={registry} pages={pages} surveys={surveys} />}
+              {entry.type === 'survey' && <SurveyBuilder body={form.body} set={set} questionTypes={registry.questionTypes} />}
+              {entry.type === 'campaign' && <Campaign body={form.body} set={set} registry={registry} pages={pages} surveys={surveys} />}
+              {entry.type === 'layout' && <BlockEditor native nodes={form.body.sections || []} onChange={(sections) => set({ sections })} registry={registry} pages={pages} surveys={surveys} />}
               {entry.type === 'page' && (
                 <Box sx={{ display: 'grid', gap: 2 }}>
                   <Text2 label="Page title" value={form.body.title} onChange={(t) => set({ title: t })} />
-                  <BlockEditor nodes={form.body.blocks || []} onChange={(blocks) => set({ blocks })} registry={registry} pages={pages} />
+                  <BlockEditor nodes={form.body.blocks || []} onChange={(blocks) => set({ blocks })} registry={registry} pages={pages} surveys={surveys} />
                 </Box>
               )}
             </Box>

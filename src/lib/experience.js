@@ -130,6 +130,7 @@ export function cleanBody(type, body) {
   if (type === 'layout') out.sections = out.sections || [];
   if (type === 'page') out.blocks = out.blocks || [];
   if (type === 'navigation') out.tabs = out.tabs || [];
+  if (type === 'survey') out.questions = out.questions || [];
   return out;
 }
 
@@ -138,6 +139,8 @@ export function emptyBody(type) {
   if (type === 'layout') return { sections: Object.keys(LABELS.native).map((id) => ({ id: `${id}-1`, type: `native.${id}` })) };
   if (type === 'navigation') return { tabs: Object.keys(LABELS.tabs).map((id) => ({ id })) };
   if (type === 'page') return { title: {}, blocks: [] };
+  if (type === 'survey') return { title: {}, questions: [] };
+  if (type === 'campaign') return { format: 'banner', title: {}, actionLabel: {} };
   if (type === 'message') return { format: 'popup', placement: 'app_open', title: {}, actions: [], dismissible: true };
   return {};
 }
@@ -162,6 +165,17 @@ export function previewPayload(type, body, { language = 'en', dark = false } = {
   if (type === 'layout') config.home = b.sections;
   if (type === 'navigation') config.nav = b.tabs;
   if (type === 'page') page = b;
+  if (type === 'survey') return { type: 'experience-preview', config, survey: b, language, dark };
+  if (type === 'campaign') {
+    page = {
+      title: b.title,
+      blocks: [
+        ...(b.image ? [{ id: 'c-image', type: 'image', props: { image: b.image } }] : []),
+        ...(b.body ? [{ id: 'c-body', type: 'text', props: { body: b.body } }] : []),
+        ...(b.actionLabel ? [{ id: 'c-action', type: 'button', props: { label: b.actionLabel, action: b.action || { type: 'dismiss' } } }] : []),
+      ],
+    };
+  }
   if (type === 'message') {
     // The preview has no popup; show the message as the page it would interrupt with.
     page = {
@@ -196,4 +210,70 @@ export function toLocal(iso) {
   const t = Date.parse(iso);
   if (Number.isNaN(t)) return '';
   return new Date(t + 5.5 * 3600000).toISOString().slice(0, 16);
+}
+
+// ── Surveys and campaigns ────────────────────────────────────────────────────
+export const QUESTION_LABELS = { single: 'One choice', multi: 'Several choices', rating: 'Star rating', text: 'Written answer', dropdown: 'Dropdown' };
+export const hasChoices = (type) => ['single', 'multi', 'dropdown'].includes(type);
+
+const freeId = (used, stem) => {
+  let i = 1;
+  while (used.includes(`${stem}${i}`)) i += 1;
+  return `${stem}${i}`;
+};
+
+export function newQuestion(questions, type) {
+  const id = freeId(questions.map((q) => q.id), 'q');
+  return { id, type, text: {}, required: true, ...(hasChoices(type) ? { options: [{ id: 'a1', label: {} }, { id: 'a2', label: {} }] } : {}) };
+}
+
+export const newOption = (options) => ({ id: freeId(options.map((o) => o.id), 'a'), label: {} });
+
+/** A condition must point at an earlier question and name answers it still has. */
+export function pruneConditions(questions) {
+  const earlier = new Map();
+  return questions.map((q) => {
+    let next = q;
+    if (q.showIf) {
+      const source = earlier.get(q.showIf.question);
+      const allowed = !source || source.type === 'text' ? [] : source.type === 'rating' ? [1, 2, 3, 4, 5] : source.options.map((o) => o.id);
+      const equals = (q.showIf.equals || []).filter((v) => allowed.includes(v));
+      next = { ...q };
+      if (!allowed.length) delete next.showIf;
+      else next.showIf = { question: q.showIf.question, equals };
+    }
+    earlier.set(q.id, next);
+    return next;
+  });
+}
+
+const t = (en, hi) => ({ en, hi });
+
+// Starting points for a campaign. Everything in them can be changed before publishing.
+export const TEMPLATES = {
+  revision_marathon: { label: '7-day revision marathon', body: { format: 'banner', title: t('7-day revision marathon', '7 दिन का रिवीज़न'), body: t('One chapter a day for seven days.', 'सात दिन, रोज़ एक अध्याय।'), actionLabel: t('Start', 'शुरू करें'), action: { type: 'route', target: 'revise' } } },
+  festival_quiz: { label: 'Festival quiz', body: { format: 'popup', title: t('Festival quiz is live', 'त्योहार क्विज़ शुरू है'), body: t('Ten quick questions. See where you stand.', 'दस सवाल। देखिए आप कहाँ हैं।'), actionLabel: t('Play', 'खेलें'), action: { type: 'route', target: 'live_quiz' } } },
+  daily_maths: { label: 'Daily maths challenge', body: { format: 'banner', title: t('Daily maths challenge', 'रोज़ का गणित चैलेंज'), body: t('Ten questions a day.', 'रोज़ दस सवाल।'), actionLabel: t('Practise', 'अभ्यास करें'), action: { type: 'route', target: 'adaptive' } } },
+  countdown: { label: 'Board exam countdown', body: { format: 'banner', title: t('Board exams are close', 'बोर्ड परीक्षा पास है'), body: t('Take one full test this week.', 'इस हफ्ते एक पूरा टेस्ट दें।'), actionLabel: t('Take a test', 'टेस्ट दें'), action: { type: 'route', target: 'full_syllabus' } } },
+  announcement: { label: 'Feature announcement', body: { format: 'popup', title: t('New in PrepOne', 'PrepOne में नया'), actionLabel: t('See it', 'देखें'), action: { type: 'route', target: 'home' } } },
+  referral: { label: 'Referral programme', body: { format: 'banner', title: t('Invite a friend', 'दोस्त को बुलाएँ'), body: t('You both get free Premium days.', 'दोनों को Premium के मुफ़्त दिन।'), actionLabel: t('Invite', 'बुलाएँ'), action: { type: 'route', target: 'referral' } } },
+  model_paper: { label: 'Model paper launch', body: { format: 'popup', title: t('New model papers', 'नए मॉडल पेपर'), body: t('Try them before the board does.', 'बोर्ड से पहले इन्हें हल करें।'), actionLabel: t('Open', 'खोलें'), action: { type: 'route', target: 'full_syllabus' } } },
+  pyq: { label: 'Previous year challenge', body: { format: 'banner', title: t('Previous year challenge', 'पिछले साल का चैलेंज'), body: t('Solve one past paper this week.', 'इस हफ्ते एक पुराना पेपर हल करें।'), actionLabel: t('Start', 'शुरू करें'), action: { type: 'route', target: 'pyq' } } },
+  survey: { label: 'Ask for feedback', body: { format: 'banner', title: t('Tell us what you think', 'अपनी राय दें'), body: t('It takes a minute.', 'बस एक मिनट।'), actionLabel: t('Answer', 'जवाब दें'), action: { type: 'survey' } } },
+};
+
+/** Results as spreadsheet rows: one line per response, one column per question. */
+export function surveyRows(results) {
+  const label = (q, value) => (q.choices?.find((c) => c.id === value)?.label.en ?? value);
+  const header = ['Date', 'Board', 'Class', 'Language', ...results.questions.map((q) => q.text.en)];
+  const rows = results.rows.map((r) => [
+    r.createdAt, r.board || '', r.studentClass || '', r.language || '',
+    ...results.questions.map((q) => {
+      const v = r.answers[q.id];
+      if (v === undefined) return '';
+      if (q.type === 'rating' || q.type === 'text') return v;
+      return (Array.isArray(v) ? v : [v]).map((x) => label(q, x)).join('; ');
+    }),
+  ]);
+  return [header, ...rows];
 }

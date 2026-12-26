@@ -1,12 +1,12 @@
 // Everything that can be designed, by kind.
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Tab, Tabs, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Tab, Tabs, TextField, Typography } from '@mui/material';
 import { Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { Panel, PanelHeader } from '@/components/Panel';
 import { useResource } from '@/lib/useResource';
-import { title } from '@/lib/experience';
+import { TEMPLATES, title } from '@/lib/experience';
 import { tokens } from '@/theme';
 import { xp } from './api';
 
@@ -16,6 +16,8 @@ const KINDS = [
   { type: 'navigation', label: 'Bottom tabs', description: 'Which tabs show, and in what order.', fixed: 'tabs' },
   { type: 'page', label: 'Pages', description: 'Landing pages that a button or message opens.' },
   { type: 'message', label: 'Messages', description: 'Popups, sheets, full screens and Home banners.' },
+  { type: 'survey', label: 'Surveys', description: 'Questions students answer. Link one from a button, message or campaign.' },
+  { type: 'campaign', label: 'Campaigns', description: 'A banner or popup with its audience, dates, destination and notification, published together.' },
 ];
 
 export default function Entries() {
@@ -26,13 +28,18 @@ export default function Entries() {
   const [naming, setNaming] = useState(null);
   const entries = state.data?.entries?.filter((e) => e.type === kind.type) || [];
 
+  const [template, setTemplate] = useState('');
   const create = async (name) => {
     const key = kind.fixed || name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
     if (!key) return toast.error('Give it a name with letters or numbers');
     try {
       // Saved without a draft first: an empty page or message would not pass the checks yet.
-      const { entry } = await xp.send('POST', '/entries', { type: kind.type, key, name: name || kind.label });
-      navigate(`/experience/edit/${entry._id}`);
+      // A template is saved as the starting draft.
+      const draft = kind.type === 'campaign' && TEMPLATES[template] ? { body: { template, ...TEMPLATES[template].body } } : undefined;
+      // A survey template has no survey chosen yet, so it cannot be saved until one is picked.
+      const usable = draft && draft.body.action.type !== 'survey';
+      const { entry } = await xp.send('POST', '/entries', { type: kind.type, key, name: name || kind.label, ...(usable ? { draft } : {}) });
+      navigate(`/experience/edit/${entry._id}`, { state: { template } });
     } catch (e) {
       toast.error(e.message);
     }
@@ -73,6 +80,12 @@ export default function Entries() {
         <DialogTitle>Name it</DialogTitle>
         <DialogContent>
           <TextField autoFocus fullWidth size="small" label="Name" value={naming || ''} onChange={(e) => setNaming(e.target.value)} sx={{ mt: 1 }} />
+          {kind.type === 'campaign' && (
+            <TextField select fullWidth size="small" label="Start from" value={template} onChange={(e) => setTemplate(e.target.value)} sx={{ mt: 2 }}>
+              <MenuItem value="">A blank campaign</MenuItem>
+              {Object.entries(TEMPLATES).map(([k, v]) => <MenuItem key={k} value={k}>{v.label}</MenuItem>)}
+            </TextField>
+          )}
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setNaming(null)}>Cancel</Button>

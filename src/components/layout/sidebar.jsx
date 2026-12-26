@@ -21,6 +21,7 @@ import {
   Layers,
   LayoutDashboard,
   LogOut,
+  MessageSquare,
   Network,
   PanelLeftClose,
   PanelLeftOpen,
@@ -76,7 +77,8 @@ const buildSections = (classId) => [
   {
     heading: 'Experience',
     items: [
-      { title: 'App design', icon: Palette, to: '/experience', match: ['/experience/edit'], exact: '/experience' },
+      { title: 'App design', icon: Palette, to: '/experience', match: ['/experience/edit', '/experience/results'], exact: '/experience' },
+      { title: 'Student feedback', icon: MessageSquare, to: '/experience/feedback', match: ['/experience/feedback'] },
       { title: 'Features & maintenance', icon: ToggleRight, to: '/experience/features', match: ['/experience/features'] },
       { title: 'Releases', icon: History, to: '/experience/releases', match: ['/experience/releases'] },
       { title: 'Media library', icon: ImageIcon, to: '/experience/media', match: ['/experience/media'] },
