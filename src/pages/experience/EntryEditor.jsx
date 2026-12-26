@@ -30,6 +30,10 @@ function Theme({ body, set }) {
           </Box>
         </Box>
       ))}
+      <Typography variant="subtitle2">Pictures (optional)</Typography>
+      <Image label="Logo, shown instead of the PrepOne name" value={body.assets?.logo} onChange={(logo) => set({ assets: { ...body.assets, logo } })} />
+      <Image label="Picture behind the top of Home" value={body.assets?.homeBackground} onChange={(homeBackground) => set({ assets: { ...body.assets, homeBackground } })} />
+      <Image label="Animation (Lottie JSON), plays once on Home" accept=".json,application/json" value={body.assets?.animation} onChange={(animation) => set({ assets: { ...body.assets, animation } })} />
       {!clean(body.dark) && clean(body.light) && <Alert severity="info">Without dark colours, students using dark mode keep the normal colours.</Alert>}
     </Box>
   );

@@ -61,7 +61,7 @@ export function When({ label, value, onChange }) {
   );
 }
 
-export function Image({ label, value, onChange }) {
+export function Image({ label, value, onChange, accept = 'image/png,image/jpeg,image/webp' }) {
   const [busy, setBusy] = useState(false);
   const pick = async (e) => {
     const file = e.target.files?.[0];
@@ -81,7 +81,7 @@ export function Image({ label, value, onChange }) {
       <TextField size="small" fullWidth label={label} placeholder="https://…" value={value || ''} onChange={(e) => onChange(e.target.value)} />
       <Button component="label" variant="outlined" disabled={busy}>
         {busy ? 'Uploading…' : 'Upload'}
-        <input hidden type="file" accept="image/png,image/jpeg,image/webp" onChange={pick} />
+        <input hidden type="file" accept={accept} onChange={pick} />
       </Button>
     </Box>
   );
