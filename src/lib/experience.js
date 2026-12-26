@@ -131,6 +131,7 @@ export function cleanBody(type, body) {
   if (type === 'page') out.blocks = out.blocks || [];
   if (type === 'navigation') out.tabs = out.tabs || [];
   if (type === 'survey') out.questions = out.questions || [];
+  if (type === 'walkthrough') out.steps = out.steps || [];
   return out;
 }
 
@@ -140,12 +141,19 @@ export function emptyBody(type) {
   if (type === 'navigation') return { tabs: Object.keys(LABELS.tabs).map((id) => ({ id })) };
   if (type === 'page') return { title: {}, blocks: [] };
   if (type === 'survey') return { title: {}, questions: [] };
+  if (type === 'walkthrough') return { placement: 'home', steps: [] };
   if (type === 'campaign') return { format: 'banner', title: {}, actionLabel: {} };
   if (type === 'message') return { format: 'popup', placement: 'app_open', title: {}, actions: [], dismissible: true };
   return {};
 }
 
 const SAMPLE_HOME = ['exam_hero', 'mission', 'tests_practice'].map((id) => ({ id: `s-${id}`, type: `native.${id}` }));
+
+export const anchorLabel = (id = '') => {
+  if (id.startsWith('home.')) return `Home: ${LABELS.native[id.slice(5)] || id.slice(5)}`;
+  if (id.startsWith('tab_')) return `Bottom tab: ${LABELS.tabs[id.slice(4)] || id.slice(4)}`;
+  return { btn_theme: 'Light and dark button', btn_notifications: 'Notifications bell', btn_profile: 'Profile picture' }[id] || id;
+};
 
 // Components that use the theme's colours, so a theme can be judged.
 const both = (text) => ({ en: text, hi: text });
@@ -166,6 +174,16 @@ export function previewPayload(type, body, { language = 'en', dark = false } = {
   if (type === 'navigation') config.nav = b.tabs;
   if (type === 'page') page = b;
   if (type === 'survey') return { type: 'experience-preview', config, survey: b, language, dark };
+  // The preview has none of the app's buttons to point at, so it lists the steps.
+  if (type === 'walkthrough') {
+    page = {
+      title: { en: `Walkthrough on ${b.placement}`, hi: `Walkthrough on ${b.placement}` },
+      blocks: (b.steps || []).map((s, i) => ({
+        id: `w-${i}`, type: 'feature_card',
+        props: { title: s.title, subtitle: s.body || { en: anchorLabel(s.anchor), hi: anchorLabel(s.anchor) } },
+      })),
+    };
+  }
   if (type === 'campaign') {
     page = {
       title: b.title,
@@ -277,3 +295,90 @@ export function surveyRows(results) {
   ]);
   return [header, ...rows];
 }
+
+// ── Festival themes ──────────────────────────────────────────────────────────
+// Ready-made starting points. Their pictures are in public/festivals (scripts/make_festival_art.mjs)
+// and are copied into the media library when a theme is created. Dates are India time; the lunar
+// ones are for 2027 and need new dates each year.
+const day = (date) => `${date}T00:00:00+05:30`;
+
+// `yearly` marks a fixed date; the others move each year. `still` has no animation.
+const festival = (label, art, greeting, light, dark, from, to, yearly = false, extra = {}) => ({ label, art, greeting, light, dark, from, to, yearly, ...extra });
+const c = (primary, secondary, background) => ({ primary, secondary, ...(background ? { background } : {}) });
+
+export const FESTIVALS = {
+  new_year: festival('New Year', 'newyear', t('Happy New Year', 'नया साल मुबारक'),
+    { primary: '#4338CA', secondary: '#B45309', background: '#F7F7FF' }, { primary: '#A5B4FC', secondary: '#FCD34D' }, '2026-12-31', '2027-01-03', true),
+  holi: festival('Holi', 'holi', t('Happy Holi', 'होली की शुभकामनाएँ'),
+    { primary: '#BE185D', secondary: '#6D28D9', background: '#FEF7FC' }, { primary: '#F9A8D4', secondary: '#C4B5FD' }, '2027-03-20', '2027-03-24'),
+  diwali: festival('Diwali', 'diwali', t('Happy Diwali', 'शुभ दीपावली'),
+    { primary: '#B45309', secondary: '#7E22CE', background: '#FFF9EF' }, { primary: '#FCD34D', secondary: '#D8B4FE' }, '2027-10-26', '2027-11-01'),
+  chhath: festival('Chhath Puja', 'chhath', t('Happy Chhath Puja', 'छठ पूजा की शुभकामनाएँ'),
+    { primary: '#C2410C', secondary: '#4D7C0F', background: '#FFF8EE' }, { primary: '#FDBA74', secondary: '#BEF264' }, '2027-11-02', '2027-11-07'),
+  christmas: festival('Christmas', 'christmas', t('Merry Christmas', 'क्रिसमस की शुभकामनाएँ'),
+    { primary: '#B91C1C', secondary: '#166534', background: '#F8FCFD' }, { primary: '#FCA5A5', secondary: '#86EFAC' }, '2027-12-22', '2027-12-27', true),
+  sankranti: festival('Makar Sankranti', 'sankranti', t('Happy Sankranti', 'मकर संक्रांति की शुभकामनाएँ'),
+    c('#1D4ED8', '#B45309', '#F5FAFF'), c('#93C5FD', '#FCD34D'), '2027-01-14', '2027-01-16'),
+  republic_day: festival('Republic Day', 'republic', t('Happy 26 January', '26 जनवरी मुबारक'),
+    c('#C2410C', '#166534', '#FFFBF5'), c('#FDBA74', '#86EFAC'), '2027-01-25', '2027-01-27', true),
+  // Under every festival, so that one falling inside the exams still shows.
+  exam_season: festival('Exam season', 'exams', t('All the best', 'शुभकामनाएँ'),
+    c('#1D4ED8', '#0F766E', '#F7FAFF'), c('#93C5FD', '#5EEAD4'), '2027-02-01', '2027-03-01', false, { still: true, priority: 10 }),
+  saraswati_puja: festival('Saraswati Puja', 'saraswati', t('Happy Basant', 'सरस्वती पूजा की शुभकामनाएँ'),
+    c('#A16207', '#BE123C', '#FFFCEB'), c('#FDE047', '#FDA4AF'), '2027-02-10', '2027-02-12'),
+  eid_al_fitr: festival('Eid al-Fitr', 'eidfitr', t('Eid Mubarak', 'ईद मुबारक'),
+    c('#0F766E', '#B45309', '#F5FCFA'), c('#5EEAD4', '#FCD34D'), '2027-03-09', '2027-03-12'),
+  // Below Holi, whose days it falls within in some years.
+  bihar_diwas: festival('Bihar Diwas', 'bihar', t('Happy Bihar Diwas', 'बिहार दिवस की शुभकामनाएँ'),
+    c('#C2410C', '#1D4ED8', '#FFF9F0'), c('#FDBA74', '#93C5FD'), '2027-03-22', '2027-03-23', true, { priority: 40 }),
+  mahavir_jayanti: festival('Mahavir Jayanti', 'mahavir', t('Mahavir Jayanti', 'महावीर जयंती'),
+    c('#C2410C', '#0F766E', '#FFFAF4'), c('#FDBA74', '#5EEAD4'), '2027-04-18', '2027-04-20'),
+  eid_al_adha: festival('Eid al-Adha', 'eidadha', t('Eid Mubarak', 'ईद मुबारक'),
+    c('#9A3412', '#166534', '#FFF9F1'), c('#FDBA74', '#86EFAC'), '2027-05-16', '2027-05-19'),
+  buddha_purnima: festival('Buddha Purnima', 'buddha', t('Buddha Purnima', 'बुद्ध पूर्णिमा'),
+    c('#4338CA', '#4D7C0F', '#FAF9FF'), c('#A5B4FC', '#BEF264'), '2027-05-20', '2027-05-21'),
+  independence_day: festival('Independence Day', 'independence', t('Jai Hind', 'जय हिंद'),
+    c('#C2410C', '#15803D', '#FFFBF4'), c('#FDBA74', '#86EFAC'), '2027-08-14', '2027-08-16', true),
+  raksha_bandhan: festival('Raksha Bandhan', 'rakhi', t('Happy Rakhi', 'राखी की शुभकामनाएँ'),
+    c('#BE185D', '#B45309', '#FFF7F9'), c('#F9A8D4', '#FCD34D'), '2027-08-16', '2027-08-18'),
+  janmashtami: festival('Janmashtami', 'janmashtami', t('Happy Janmashtami', 'जन्माष्टमी की शुभकामनाएँ'),
+    c('#1E40AF', '#0F766E', '#F6F8FF'), c('#93C5FD', '#5EEAD4'), '2027-08-24', '2027-08-26'),
+  teachers_day: festival("Teachers' Day", 'teachers', t("Teachers' Day", 'शिक्षक दिवस'),
+    c('#166534', '#B91C1C', '#F7FDF9'), c('#86EFAC', '#FCA5A5'), '2027-09-05', '2027-09-06', true),
+  gandhi_jayanti: festival('Gandhi Jayanti', 'gandhi', t('Namaste', 'नमस्ते'),
+    c('#7C5A32', '#4D7C0F', '#FBF8F0'), c('#E7CFA5', '#BEF264'), '2027-10-02', '2027-10-03', true, { still: true }),
+  dussehra: festival('Dussehra', 'dussehra', t('Happy Dussehra', 'शुभ दशहरा'),
+    c('#B91C1C', '#B45309', '#FFF9F0'), c('#FCA5A5', '#FCD34D'), '2027-10-08', '2027-10-10'),
+  gurpurab: festival('Gurpurab', 'gurpurab', t('Happy Gurpurab', 'गुरुपर्व की बधाई'),
+    c('#C2410C', '#1E40AF', '#FFF9EE'), c('#FDBA74', '#93C5FD'), '2027-11-13', '2027-11-15'),
+  // No date until the board announces one.
+  result_day: festival('Result day', 'result', t('Results are out', 'रिज़ल्ट आ गया'),
+    c('#A16207', '#6D28D9', '#FFFBEF'), c('#FDE047', '#C4B5FD'), null, null),
+};
+
+/** The dates to start a theme with. A fixed-date festival that has passed moves to next year. */
+export function festivalDates(preset, now = new Date()) {
+  let { from, to } = preset;
+  if (!from) return { startsAt: null, endsAt: null };
+  const next = (d) => `${Number(d.slice(0, 4)) + 1}${d.slice(4)}`;
+  while (Date.parse(day(to)) <= now.getTime()) {
+    // A lunar festival cannot be guessed: leave the dates for the admin.
+    if (!preset.yearly) return { startsAt: null, endsAt: null };
+    from = next(from);
+    to = next(to);
+  }
+  return { startsAt: day(from), endsAt: day(to) };
+}
+
+// Where the ready-made art lives (uploaded by the API's scripts/upload_festival_art.js).
+export const FESTIVAL_ART = 'https://api.solviq.in/api/v1/revision-notes/file/experience/festivals/v1';
+export const festivalAssets = (preset) => ({
+  homeBackground: `${FESTIVAL_ART}/${preset.art}.webp`,
+  ...(preset.still ? {} : { animation: `${FESTIVAL_ART}/${preset.art}.json` }),
+});
+
+export const festivalDraft = (preset, assets, now) => ({
+  body: { light: preset.light, dark: preset.dark, greeting: preset.greeting, ...(Object.keys(assets).length ? { assets } : {}) },
+  ...festivalDates(preset, now),
+  priority: preset.priority ?? 50,
+});

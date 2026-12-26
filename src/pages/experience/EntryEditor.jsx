@@ -9,6 +9,7 @@ import { cleanBody, clean, darkFromLight, emptyBody, LABELS, TEMPLATES, title } 
 import BlockEditor from './BlockEditor';
 import Campaign from './Campaign';
 import SurveyBuilder from './SurveyBuilder';
+import Walkthrough from './Walkthrough';
 import Preview from './Preview';
 import { ActionField, Audience, Color, Image, Num, Select, Text2, When } from './fields';
 import { xp } from './api';
@@ -76,6 +77,7 @@ function Message({ body, set, registry, pages, surveys }) {
   const freq = (patch) => set({ frequency: { ...body.frequency, ...patch } });
   return (
     <Box sx={{ display: 'grid', gap: 2 }}>
+      {body.format === 'inbox' && <Alert severity="info">Waits in the app’s notification list, with a dot on the bell. The first button’s action runs when the student taps it.</Alert>}
       <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
         <Select label="Shown as" value={body.format} onChange={(format) => set({ format })} options={registry.messageFormats} />
         <Select label="Shown on" value={body.placement} onChange={(placement) => set({ placement })} options={registry.placements} />
@@ -212,6 +214,7 @@ export default function EntryEditor() {
               {entry.type === 'theme' && <Theme body={form.body} set={set} />}
               {entry.type === 'navigation' && <Navigation body={form.body} set={set} />}
               {entry.type === 'message' && <Message body={form.body} set={set} registry={registry} pages={pages} surveys={surveys} />}
+              {entry.type === 'walkthrough' && <Walkthrough body={form.body} set={set} anchors={registry.anchors} tabs={registry.tabs} />}
               {entry.type === 'survey' && <SurveyBuilder body={form.body} set={set} questionTypes={registry.questionTypes} />}
               {entry.type === 'campaign' && <Campaign body={form.body} set={set} registry={registry} pages={pages} surveys={surveys} />}
               {entry.type === 'layout' && <BlockEditor native nodes={form.body.sections || []} onChange={(sections) => set({ sections })} registry={registry} pages={pages} surveys={surveys} />}

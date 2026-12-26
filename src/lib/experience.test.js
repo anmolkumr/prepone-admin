@@ -36,3 +36,22 @@ test('survey editing keeps conditions honest and exports readable rows', async (
   const rows = surveyRows({ questions: [{ id: 'q1', type: 'single', text: { en: 'Daily?' }, choices: [{ id: 'a1', label: { en: 'Yes' } }] }], rows: [{ createdAt: 'd', board: 'BSEB', answers: { q1: 'a1' } }] });
   assert.deepEqual(rows[1], ['d', 'BSEB', '', '', 'Yes']);
 });
+
+test('every festival theme has both modes, both languages, art and sensible dates', async () => {
+  const { existsSync } = await import('node:fs');
+  const { FESTIVALS, FESTIVAL_ART, festivalAssets, festivalDates, festivalDraft } = await import('./experience.js');
+  const now = new Date('2026-12-26T12:00:00+05:30');
+  for (const [key, f] of Object.entries(FESTIVALS)) {
+    const d = festivalDraft(f, {}, now);
+    assert.ok(d.body.light.primary && d.body.dark.primary && d.body.greeting.en && d.body.greeting.hi, key);
+    if (f.from) assert.ok(Date.parse(d.endsAt) > Date.parse(d.startsAt) && Date.parse(d.endsAt) > now.getTime(), key);
+    else assert.equal(d.startsAt, null, key);
+    assert.ok(existsSync(new URL(`../../public/festivals/${f.art}.webp`, import.meta.url)), key);
+    assert.equal(existsSync(new URL(`../../public/festivals/${f.art}.json`, import.meta.url)), !f.still, key);
+    for (const url of Object.values(festivalAssets(f))) {
+      assert.ok(url.startsWith(`${FESTIVAL_ART}/`) && existsSync(new URL(`../../public/festivals/${url.split('/').pop()}`, import.meta.url)), url);
+    }
+  }
+  assert.equal(festivalDates(FESTIVALS.new_year, new Date('2027-06-01')).startsAt, '2027-12-31T00:00:00+05:30');
+  assert.equal(festivalDates(FESTIVALS.holi, new Date('2027-06-01')).startsAt, null);
+});

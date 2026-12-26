@@ -6,7 +6,7 @@ import { Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { Panel, PanelHeader } from '@/components/Panel';
 import { useResource } from '@/lib/useResource';
-import { TEMPLATES, title } from '@/lib/experience';
+import { festivalAssets, festivalDraft, FESTIVALS, TEMPLATES, title } from '@/lib/experience';
 import { tokens } from '@/theme';
 import { xp } from './api';
 
@@ -16,6 +16,7 @@ const KINDS = [
   { type: 'navigation', label: 'Bottom tabs', description: 'Which tabs show, and in what order.', fixed: 'tabs' },
   { type: 'page', label: 'Pages', description: 'Landing pages that a button or message opens.' },
   { type: 'message', label: 'Messages', description: 'Popups, sheets, full screens and Home banners.' },
+  { type: 'walkthrough', label: 'Tips and tours', description: 'Point at parts of the app and explain them. One step is a tooltip.' },
   { type: 'survey', label: 'Surveys', description: 'Questions students answer. Link one from a button, message or campaign.' },
   { type: 'campaign', label: 'Campaigns', description: 'A banner or popup with its audience, dates, destination and notification, published together.' },
 ];
@@ -38,7 +39,9 @@ export default function Entries() {
       const draft = kind.type === 'campaign' && TEMPLATES[template] ? { body: { template, ...TEMPLATES[template].body } } : undefined;
       // A survey template has no survey chosen yet, so it cannot be saved until one is picked.
       const usable = draft && draft.body.action.type !== 'survey';
-      const { entry } = await xp.send('POST', '/entries', { type: kind.type, key, name: name || kind.label, ...(usable ? { draft } : {}) });
+      const ready = kind.type === 'theme' && FESTIVALS[template];
+      const theme = ready ? festivalDraft(ready, festivalAssets(ready)) : null;
+      const { entry } = await xp.send('POST', '/entries', { type: kind.type, key, name: name || kind.label, ...(usable ? { draft } : {}), ...(theme ? { draft: theme } : {}) });
       navigate(`/experience/edit/${entry._id}`, { state: { template } });
     } catch (e) {
       toast.error(e.message);
@@ -80,6 +83,15 @@ export default function Entries() {
         <DialogTitle>Name it</DialogTitle>
         <DialogContent>
           <TextField autoFocus fullWidth size="small" label="Name" value={naming || ''} onChange={(e) => setNaming(e.target.value)} sx={{ mt: 1 }} />
+          {kind.type === 'theme' && (
+            <TextField
+              select fullWidth size="small" label="Start from" value={template} sx={{ mt: 2 }}
+              onChange={(e) => { setTemplate(e.target.value); if (FESTIVALS[e.target.value]) setNaming(FESTIVALS[e.target.value].label); }}
+            >
+              <MenuItem value="">A blank theme</MenuItem>
+              {Object.entries(FESTIVALS).sort(([, a], [, b]) => (a.from || '9999').slice(5).localeCompare((b.from || '9999').slice(5))).map(([k, v]) => <MenuItem key={k} value={k}>{v.label}</MenuItem>)}
+            </TextField>
+          )}
           {kind.type === 'campaign' && (
             <TextField select fullWidth size="small" label="Start from" value={template} onChange={(e) => setTemplate(e.target.value)} sx={{ mt: 2 }}>
               <MenuItem value="">A blank campaign</MenuItem>
